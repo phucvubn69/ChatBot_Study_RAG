@@ -1,0 +1,11 @@
+﻿.env
+venv/
+.venv/
+.venv-local/
+__pycache__/
+*.pyc
+app.db
+app.db-*
+faiss_index.bin
+chunks.pkl
+uploads/

@@ -1,0 +1,365 @@
+================================================================================
+          HỆ THỐNG CHATBOT HỎI ĐÁP TÀI LIỆU HỌC TẬP (RAG STUDY BOT)
+        TÀI LIỆU HƯỚNG DẪN KIỂM THỬ, CÁCH KIỂM THỬ & KẾT QUẢ KIỂM THỬ
+                       (Dự án API_PDF_CHATBOT - Học phần IT6094)
+================================================================================
+Ngày lập: 06/12/2026
+Phiên bản tài liệu: 2.0
+Môi trường áp dụng: Python 3.10.11 / Flask 3.1 / Microsoft SQL Server (pyodbc / SSMS) / FAISS / SentenceTransformers / Gemini API
+Đơn vị thực hiện: Học phần IT6094 – Trí tuệ nhân tạo - Đại học Công Nghiệp Hà Nội (HaUI)
+
+================================================================================
+MỤC LỤC
+================================================================================
+PHẦN I: TỔNG QUAN VỀ CHIẾN LƯỢC VÀ PHƯƠNG PHÁP KIỂM THỬ
+    1.1. Mục tiêu kiểm thử
+    1.2. Môi trường và công cụ kiểm thử
+    1.3. Các cấp độ và phương pháp kiểm thử áp dụng
+PHẦN II: HƯỚNG DẪN CÁC BƯỚC THỰC HIỆN KIỂM THỬ
+    2.1. Hướng dẫn chạy bộ kiểm thử tự động (Automated Test Suite & Offline Suite)
+    2.2. Hướng dẫn kiểm thử thủ công theo 3 Luồng Nghiệp vụ (Manual Test Scenarios)
+        - Kịch bản A: Người dùng Học tập trên Web SPA (Xác thực, Tài liệu & Hỏi đáp RAG)
+        - Kịch bản B: Cô lập Đa người dùng & Bảo mật Dữ liệu Biên (User A vs User B)
+        - Kịch bản C: Vận hành Kỹ thuật, CLI Terminal, Streamlit & Đánh giá Hiệu năng
+    2.3. Hướng dẫn kiểm thử các tính năng AI & RAG nâng cao
+PHẦN III: KẾT QUẢ KIỂM THỬ CHI TIẾT (43/43 UNITTEST + 19/19 OFFLINE + 7/7 EVAL PASS)
+    3.1. Bảng thống kê tổng hợp tỷ lệ đạt
+    3.2. Danh sách chi tiết 43 kịch bản kiểm thử tự động (tests/)
+    3.3. Danh sách chi tiết 19 kịch bản kiểm thử nhanh End-to-End Offline (test_offline.py)
+    3.4. Bảng kết quả thực nghiệm đánh giá truy xuất & chống ảo giác (evaluate.py)
+PHẦN IV: CÁC LỖI TỪNG PHÁT HIỆN VÀ BIỆN PHÁP KHẮC PHỤC (BUG LOG)
+PHẦN V: KẾT LUẬN & ĐÁNH GIÁ CHẤT LƯỢNG HỆ THỐNG
+
+
+================================================================================
+PHẦN I: TỔNG QUAN VỀ CHIẾN LƯỢC VÀ PHƯƠNG PHÁP KIỂM THỬ
+================================================================================
+
+1.1. MỤC TIÊU KIỂM THỬ
+- Đảm bảo tính toàn vẹn, ổn định, an toàn đa luồng và bảo mật của toàn bộ kiến trúc RAG (Retrieval-Augmented Generation) từ khâu nạp tài liệu đến sinh câu trả lời.
+- Xác minh độ chính xác của tầng trích xuất văn bản tiếng Việt trên cả hai định dạng học thuật phổ biến (PDF nhiều trang và DOCX có phân cấp Chương/Mục, bảng biểu).
+- Đảm bảo cơ chế cô lập dữ liệu đa người dùng (Multi-Tenant Isolation) tuyệt đối trên cả cơ sở dữ liệu quan hệ Microsoft SQL Server, thư mục lưu trữ vật lý `uploads/user_<id>/` lẫn không gian tìm kiếm vector FAISS.
+- Kiểm chứng hiệu quả kiểm soát hiện tượng ảo giác (Hallucination) bằng cơ chế từ chối trả lời 2 lớp (Abstain) và chuẩn hóa trích dẫn nguồn minh bạch `[Nguồn i]` kèm tên file, mục, số trang và tỷ lệ tương đồng.
+- Xác thực độ bền bỉ của hệ thống khi gặp sự cố ngoại biên: file hỏng, PDF scan không có chữ, PDF khóa mật khẩu, tấn công Path Traversal / SQL Injection / XSS, khóa Gemini API lỗi hoặc máy chủ AI quá tải tạm thời (HTTP 429/503).
+
+1.2. MÔI TRƯỜNG VÀ CÔNG CỤ KIỂM THỬ
+- Môi trường chạy: Hệ điều hành Windows 10/11 (PowerShell / Command Prompt).
+- Ngôn ngữ & Framework: Python 3.10.11 / Flask 3.1.3 Test Client (Werkzeug 3.1.9).
+- Cơ sở dữ liệu & Kho Vector:
+  + Microsoft SQL Server (`pyodbc`, quản lý qua SSMS, database `RAG_PDF_Chatbot`), bật ràng buộc khóa ngoại `ON DELETE CASCADE` và collation không phân biệt hoa thường (`Vietnamese_CI_AS`).
+  + Kho Vector FAISS (`faiss-cpu 1.16.0`, chỉ mục `IndexFlatIP` trên vector chuẩn hóa L2).
+  + Mô hình nhúng đa ngôn ngữ: `intfloat/multilingual-e5-small` (`sentence-transformers`).
+  + Dịch vụ sinh ngôn ngữ lớn: Google Gemini API qua SDK chính thức `google-genai`.
+- Bộ công cụ kiểm thử tự động:
+  + Khung kiểm thử chuẩn Python `unittest` tại thư mục `tests/` (5 tệp kiểm thử chuyên biệt, 43 kịch bản).
+  + Kịch bản kiểm thử tích hợp nhanh không cần mạng `test_offline.py` (19 bước kiểm tra xuyên suốt).
+  + Công cụ đánh giá định lượng truy xuất & độ trễ `evaluate.py` kết hợp bộ học liệu mẫu `sample_docs/Gioi_thieu_RAG_mau.docx` và 7 câu hỏi kiểm chuẩn `sample_docs/bo_cau_hoi.json`.
+
+1.3. CÁC CẤP ĐỘ VÀ PHƯƠNG PHÁP KIỂM THỬ
+1. Unit Testing (Kiểm thử đơn vị độc lập):
+   - Kiểm tra riêng biệt từng thành phần lõi: `Database` (`core/database.py`), `DocumentProcessor` (`core/document_processor.py`), `Embedder` / `VectorStore` / `Retriever` (`core/rag_engine.py`) và `GeminiClient` / `ChatbotService` (`core/chatbot_service.py`).
+   - Áp dụng kỹ thuật Dependency Injection với bộ nhúng giả lập xác định (`FakeEmbedder`) và client LLM giả lập (`FakeGemini` / `_SpyLLM`) chạy trên thư mục tạm `tempfile`, đảm bảo tốc độ thực thi ~6 giây và không ảnh hưởng dữ liệu thật.
+2. Integration & API Testing (Kiểm thử tích hợp toàn trình):
+   - Sử dụng `Flask test_client()` mô phỏng trọn vẹn vòng đời HTTP Request – Response, Cookie phiên (`HttpOnly`, `SameSite=Lax`), tải file `multipart/form-data`, đồng bộ giao dịch giữa SQL Server – đĩa cứng – FAISS và xử lý mã lỗi HTTP (`200`, `201`, `400`, `401`, `404`, `409`, `413`, `500`, `502`).
+3. Boundary & Fault-Injection Testing (Kiểm thử biên và tiêm lỗi):
+   - Kiểm tra file rỗng `0 byte`, file vượt dung lượng tối đa (`413`), câu hỏi rỗng hoặc dài quá `2000` ký tự, PDF khóa mật khẩu, PDF chỉ chứa trang ảnh trắng (scan), file `.docx` hỏng cấu trúc ZIP, và giả lập lỗi `PermissionError` khi ghi file chỉ mục ra đĩa.
+4. Security & Multi-Tenant Isolation Testing (Kiểm thử bảo mật & cách ly tài khoản):
+   - Xác minh mật khẩu luôn được băm một chiều, không bao giờ lộ `password_hash`, `file_path` hay `GEMINI_API_KEY` qua JSON/log.
+   - Kiểm tra chống SQL Injection, chống XSS khi hiển thị Markdown/tiêu đề hội thoại, chống Path Traversal (`../../`) khi tải file và ngăn chặn truy cập chéo tài liệu/hội thoại giữa 2 người dùng.
+5. Quantitative RAG Evaluation (Đánh giá thực nghiệm chất lượng truy xuất):
+   - Đo lường thực tế tỷ lệ truy xuất trúng đoạn chứa từ khóa kỳ vọng (**Hit Rate**), tỷ lệ từ chối đúng câu hỏi ngoài phạm vi học liệu (**Abstain Accuracy**) và thời gian phản hồi trung bình (**Latency ms**).
+
+
+================================================================================
+PHẦN II: HƯỚNG DẪN CÁC BƯỚC THỰC HIỆN KIỂM THỬ
+================================================================================
+
+2.1. HƯỚNG DẪN CHẠY BỘ KIỂM THỬ TỰ ĐỘNG (AUTOMATED TEST SUITE)
+
+Bước 1: Mở PowerShell hoặc Command Prompt tại thư mục gốc chương trình:
+        cd "C:\Users\DELL\Downloads\API_PDF_CHATBOT_da_sua\API_PDF_CHATBOT"
+
+Bước 2: Chạy bộ 43 kịch bản Unit & Integration Test chuẩn `unittest`:
+        .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+
+   - Kết quả mong đợi trên màn hình:
+     Lần lượt 43 kịch bản in trạng thái `... ok` và kết thúc bằng:
+     "Ran 43 tests in ~6.0s"
+     "OK"
+
+Bước 3: Chạy bộ 19 kịch bản kiểm thử nhanh End-to-End Offline (`test_offline.py`):
+        .\.venv\Scripts\python.exe test_offline.py
+
+   - Kết quả mong đợi trên màn hình:
+     19 dòng dấu tích `✔` kiểm tra từ Facade `RAGChatbot` tới REST API Flask, kết thúc bằng:
+     "TẤT CẢ KIỂM THỬ OFFLINE ĐẠT (100%)"
+
+Bước 4: Chạy công cụ đánh giá thực nghiệm mô hình nhúng thật & FAISS (`evaluate.py`):
+        .\.venv\Scripts\python.exe -X utf8 evaluate.py sample_docs\bo_cau_hoi.json --doc sample_docs\Gioi_thieu_RAG_mau.docx
+
+   - Kết quả mong đợi trên màn hình:
+     + Độ chính xác truy xuất (Hit rate)  : 5/5 = 100.0%
+     + Từ chối đúng câu ngoài tài liệu    : 2/2 = 100.0%
+   - (Tùy chọn) Nếu đã cấu hình `GEMINI_API_KEY` hoạt động trong `.env`, thêm cờ `--llm` ở cuối lệnh để đo thêm tốc độ sinh câu trả lời và tỷ lệ gắn nhãn `[Nguồn i]` thực tế của Gemini.
+
+
+2.2. HƯỚNG DẪN KIỂM THỬ THỦ CÔNG THEO 3 LUỒNG NGHIỆP VỤ (MANUAL TEST SCENARIOS)
+
+Khởi động ứng dụng Web trước khi kiểm thử thủ công:
+        cd "C:\Users\DELL\Downloads\API_PDF_CHATBOT_da_sua\API_PDF_CHATBOT"
+        .\.venv\Scripts\python.exe app.py
+        (Hoặc nhấp đúp trực tiếp vào tệp `run.bat`)
+Mở trình duyệt truy cập: http://localhost:5000
+
+--------------------------------------------------------------------------------
+A. KỊCH BẢN DÀNH CHO LUỒNG 1: NGƯỜI DÙNG HỌC TẬP TRÊN WEB SPA
+Tài khoản có sẵn trên máy: vuanhphuc (email: phucvubn2@gmail.com)
+Hoặc đăng ký mới tại giao diện: sinhvien01 / sv01@haui.edu.vn / Password123!
+
+[Test SV-01] Đăng ký Tài khoản mới & Kiểm tra Bắt lỗi Biểu mẫu:
+  1. Tại màn hình chào mừng, chuyển sang tab "Tạo tài khoản".
+  2. Thử nhập mật khẩu ngắn `123` hoặc email sai định dạng -> Hệ thống báo lỗi tiếng Việt rõ ràng.
+  3. Nhập hợp lệ: Tên đăng nhập `sinhvien01`, Email `sv01@haui.edu.vn`, Họ tên `Sinh Viên 01`, Mật khẩu `Password123!` -> Bấm "Tạo tài khoản".
+  4. Kỳ vọng: Tạo tài khoản thành công, tự động đăng nhập thẳng vào màn hình "Tổng quan học tập".
+
+[Test SV-02] Đăng xuất & Đăng nhập linh hoạt bằng Username hoặc Email:
+  1. Bấm nút biểu tượng "Đăng xuất" ở góc dưới thanh Sidebar trái.
+  2. Đăng nhập lại bằng địa chỉ email `sv01@haui.edu.vn` và mật khẩu `Password123!`.
+  3. Kỳ vọng: Đăng nhập thành công, giữ nguyên phiên làm việc qua Cookie an toàn.
+
+[Test SV-03] Theo dõi Bảng điều khiển Tổng quan (Dashboard):
+  1. Chọn mục "Tổng quan" trên thanh điều hướng bên trái.
+  2. Quan sát 4 ô chỉ số: Tài liệu đã nạp (số PDF · số DOCX), Đoạn đã lập chỉ mục (kèm dung lượng lưu trữ), Hội thoại & tin nhắn, và Trạng thái kết nối Gemini AI kèm tên model.
+  3. Kỳ vọng: Số liệu đồng bộ chính xác thời gian thực với dữ liệu của tài khoản đang đăng nhập.
+
+[Test SV-04] Tải lên Học liệu PDF / DOCX (Kéo-thả một hoặc nhiều tệp):
+  1. Chuyển sang mục "Tài liệu" (hoặc bấm nút "Tải tài liệu" từ trang Tổng quan).
+  2. Chọn tệp mẫu `sample_docs/Gioi_thieu_RAG_mau.docx` (hoặc kéo-thả thêm file bài giảng `.pdf`).
+  3. Kỳ vọng: Hệ thống trích xuất văn bản, chia đoạn, nhúng vector vào FAISS và hiển thị trạng thái "Sẵn sàng" kèm số trang và số đoạn (chunks) đã lập chỉ mục.
+
+[Test SV-05] Kiểm tra Chặn tệp Lỗi, Sai định dạng hoặc PDF Scan:
+  1. Thử tải lên một tệp `.txt`, `.exe`, tệp rỗng `0 byte` hoặc file PDF chỉ chứa ảnh scan không có chữ.
+  2. Kỳ vọng: Hệ thống từ chối tệp không hợp lệ với thông báo lỗi tiếng Việt cụ thể, không lưu rác vào danh sách tài liệu hay chỉ mục FAISS.
+
+[Test SV-06] Hỏi đáp Học thuật có Trích dẫn Nguồn `[Nguồn i]`:
+  1. Chuyển sang mục "Trợ lý AI", nhập câu hỏi: "Một hệ thống RAG gồm những thành phần nào?".
+  2. Kỳ vọng: Trợ lý trả lời chi tiết bằng tiếng Việt có cấu trúc gạch đầu dòng, gắn nhãn `[Nguồn 1]` rõ ràng; bên dưới câu trả lời hiển thị thẻ nguồn mở rộng xem được tên tài liệu, tên mục/trang, đoạn văn bản gốc, `% tương đồng` và thời gian xử lý (ms).
+
+[Test SV-07] Hỏi đáp Nối tiếp Nhiều lượt & Lọc Phạm vi Tài liệu:
+  1. Trong cùng cuộc trò chuyện trên, hỏi tiếp câu ngắn: "Vì sao cần gối lặp khi chia đoạn?".
+  2. Tích chọn giới hạn phạm vi tìm kiếm vào 1 tài liệu cụ thể trên thanh chọn tài liệu rồi đặt câu hỏi.
+  3. Kỳ vọng: Hệ thống hiểu ngữ cảnh hội thoại liền trước, chỉ truy xuất trong tài liệu được chọn và lưu đầy đủ lịch sử vào cuộc trò chuyện.
+
+[Test SV-08] Quản lý Lịch sử Hội thoại & Xóa / Làm mới Kho Tài liệu:
+  1. Trên Sidebar trái, bấm đổi tên cuộc trò chuyện thành "Ôn tập Trí tuệ nhân tạo" -> Tiêu đề cập nhật ngay.
+  2. Sang mục "Tài liệu", bấm xóa 1 tài liệu lẻ -> Số lượng đoạn vector giảm tương ứng và khi hỏi lại nội dung của tài liệu đã xóa hệ thống không còn trích dẫn tài liệu đó nữa.
+
+--------------------------------------------------------------------------------
+B. KỊCH BẢN DÀNH CHO LUỒNG 2: CÔ LẬP ĐA NGƯỜI DÙNG & BẢO MẬT DỮ LIỆU BIÊN
+Mục đích: Xác minh 2 sinh viên dùng chung máy chủ hoàn toàn tách biệt dữ liệu.
+
+[Test SEC-01] Cách ly Tài liệu & Chỉ mục Vector giữa 2 Tài khoản:
+  1. Tài khoản A (`sinhvien01`) tải lên `Gioi_thieu_RAG_mau.docx` và đặt câu hỏi thành công.
+  2. Mở cửa sổ ẩn danh (Incognito), đăng ký Tài khoản B (`sinhvien02` / `sv02@haui.edu.vn`).
+  3. Tại Tài khoản B: Kiểm tra mục "Tài liệu" (hiển thị 0 tài liệu) và thử hỏi câu "RAG là gì?".
+  4. Kỳ vọng: Hệ thống trả thông báo "Bạn chưa tải tài liệu nào...", tuyệt đối không truy xuất sang các đoạn vector thuộc sở hữu của Tài khoản A.
+
+[Test SEC-02] Chống Truy cập Trái phép API & Chống Tấn công XSS / Path Traversal:
+  1. Khi chưa đăng nhập, truy cập trực tiếp `http://localhost:5000/api/documents` -> Nhận mã `401` yêu cầu đăng nhập.
+  2. Đặt tên cuộc trò chuyện chứa mã `<script>alert(1)</script>` -> Giao diện hiển thị dưới dạng văn bản thuần an toàn, mã độc không bao giờ được thực thi.
+
+--------------------------------------------------------------------------------
+C. KỊCH BẢN DÀNH CHO LUỒNG 3: VẬN HÀNH KỸ THUẬT, CLI, STREAMLIT & ĐÁNH GIÁ
+
+[Test OPS-01] Kiểm tra Endpoint Sức khỏe Hệ thống (`/api/health`):
+  1. Truy cập `http://localhost:5000/api/health` trên trình duyệt.
+  2. Kỳ vọng: Trả về JSON `"status": "ok"`, trạng thái `gemini_configured`, tên `model`, `embedding_model` và tổng `total_chunks` hiện tại (tuyệt đối không lộ chuỗi khóa API).
+
+[Test OPS-02] Vận hành Chế độ Dòng lệnh (CLI Terminal - `main.py`):
+  1. Chạy lệnh: `.\.venv\Scripts\python.exe main.py sample_docs\Gioi_thieu_RAG_mau.docx`
+  2. Gõ lệnh `/docs` để xem danh sách tài liệu, gõ câu hỏi trực tiếp, thử `/xoa` và `/thoat`.
+  3. Kỳ vọng: Hoạt động mượt mà ngay trên cửa sổ dòng lệnh kèm điểm `%` nguồn trích dẫn.
+
+[Test OPS-03] Vận hành Giao diện Thay thế Streamlit (`giaodien.py`):
+  1. Chạy lệnh: `.\.venv\Scripts\streamlit.exe run giaodien.py`
+  2. Tải tài liệu PDF/DOCX ở cột bên trái và đặt câu hỏi ở khung chat chính.
+  3. Kỳ vọng: Hiển thị câu trả lời và khung mở rộng đoạn văn trích dẫn chính xác.
+
+
+2.3. HƯỚNG DẪN KIỂM THỬ CÁC TÍNH NĂNG AI & RAG NÂNG CAO
+
+1. Kiểm thử Cơ chế Chống ảo giác (Abstain):
+   - Đặt câu hỏi hoàn toàn ngoài nội dung học liệu (VD: "Công thức nấu phở bò Hà Nội như thế nào?" hoặc "Thủ đô của nước Pháp là gì?").
+   - Kỳ vọng: Điểm tương đồng thấp hơn ngưỡng `MIN_SCORE = 0.80`, hệ thống lập tức từ chối lịch sự mà KHÔNG gọi tốn quota Gemini và danh sách nguồn trích dẫn rỗng.
+2. Kiểm thử Truy xuất Nhận diện Phần / Chương / Mục (Section-Aware Retrieval):
+   - Tải lên giáo trình PDF/DOCX có chia mục (`PHẦN 1`, `CHƯƠNG 2`, `1.4...`) và hỏi: "Hãy trình bày chi tiết nội dung phần 1" hoặc "Tóm tắt mục 1.4".
+   - Kỳ vọng: Bộ truy xuất tự động gom đầy đủ tất cả các đoạn thuộc mục được hỏi theo đúng thứ tự trình bày trong tài liệu gốc, giúp câu trả lời đầy đủ không bị sót ý cuối mục.
+3. Kiểm thử Bộ nhớ đệm LRU Cache & Cơ chế Gemini Fallback:
+   - Hỏi lại cùng một câu hỏi độc lập lần thứ 2 liên tiếp -> Phản hồi trả về tức thì từ bộ nhớ đệm (`cached: true`).
+   - Khi model mặc định bị giới hạn tốc độ tạm thời (`429`), hệ thống tự động thử lại và chuyển tiếp sang các model dự phòng (`gemini-3.5-flash`, `gemini-3.6-flash`, `gemini-3.8-flash`) kèm thời gian cách ly tạm 60 giây.
+
+
+================================================================================
+PHẦN III: KẾT QUẢ KIỂM THỬ CHI TIẾT (69/69 KỊCH BẢN TỰ ĐỘNG & ĐÁNH GIÁ ĐẠT 100%)
+================================================================================
+
+3.1. BẢNG THỐNG KÊ TỔNG HỢP TỶ LỆ ĐẠT
+
++-----------------------------------------------+-----------+--------+--------+-----------+
+| Nhóm Kiểm Thử & Đánh Giá                      | Số lượng  | Đạt    | Lỗi    | Tỷ lệ Đạt |
++-----------------------------------------------+-----------+--------+--------+-----------+
+| 1. SQL Server Database, Auth Hashing & SQLi   |  6 tests  | 6 PASS | 0 FAIL | 100%      |
+| 2. Trích xuất PDF/DOCX, Làm sạch & Chunking   |  9 tests  | 9 PASS | 0 FAIL | 100%      |
+| 3. Embedding E5, FAISS, Đa luồng & Cô lập User| 13 tests  | 13 PASS| 0 FAIL | 100%      |
+| 4. Gemini Client, Trích dẫn, Abstain & Cache  |  8 tests  | 8 PASS | 0 FAIL | 100%      |
+| 5. Tích hợp Flask REST API, Upload & Bảo mật  |  7 tests  | 7 PASS | 0 FAIL | 100%      |
++-----------------------------------------------+-----------+--------+--------+-----------+
+| TỔNG BỘ UNIT & INTEGRATION TESTS (tests/)     | 43 tests  | 43 PASS| 0 FAIL | 100%      |
++-----------------------------------------------+-----------+--------+--------+-----------+
+| 6. Kiểm thử Nhanh End-to-End (test_offline.py)| 19 checks | 19 PASS| 0 FAIL | 100%      |
+| 7. Thực nghiệm Truy xuất & Abstain (evaluate) |  7 câu    | 7 PASS | 0 FAIL | 100%      |
++-----------------------------------------------+-----------+--------+--------+-----------+
+| TỔNG HỢP TOÀN HỆ THỐNG                        | 69 kịch bản| 69 PASS| 0 FAIL | 100%      |
++-----------------------------------------------+-----------+--------+--------+-----------+
+
+
+3.2. DANH SÁCH CHI TIẾT 43 KỊCH BẢN KIỂM THỬ TỰ ĐỘNG (THƯ MỤC `tests/`)
+
+Mã Test | Tệp Kiểm Thử & Nội Dung Kịch Bản Kiểm Thử                          | Kết Quả
+--------+--------------------------------------------------------------------+---------
+PASS 01 | [test_database] Khởi tạo schema SQL Server & xóa dây chuyền FK   | ĐẠT
+PASS 02 | [test_database] Tạo tài khoản, băm mật khẩu & đăng nhập User/Email | ĐẠT
+PASS 03 | [test_database] Ràng buộc dữ liệu đầu vào & chặn trùng tài khoản   | ĐẠT
+PASS 04 | [test_database] CRUD tài liệu, ẩn đường dẫn vật lý & cách ly User  | ĐẠT
+PASS 05 | [test_database] Quản lý hội thoại, tin nhắn, xóa dây chuyền Cascade| ĐẠT
+PASS 06 | [test_database] Thống kê Dashboard người dùng & chống SQL Injection| ĐẠT
+PASS 07 | [test_docproc] Chuẩn hóa tiếng Việt NFC, nối từ & lọc dòng số trang| ĐẠT
+PASS 08 | [test_docproc] Tự động loại bỏ dòng Header/Footer lặp lại đa trang | ĐẠT
+PASS 09 | [test_docproc] Xử lý tệp DOCX học thuật mẫu (Gioi_thieu_RAG_mau)   | ĐẠT
+PASS 10 | [test_docproc] Đọc DOCX phân cấp Chương/Mục lồng nhau, bảng & trang| ĐẠT
+PASS 11 | [test_docproc] Bắt lỗi chính xác tệp DOCX rỗng và DOCX hỏng ZIP    | ĐẠT
+PASS 12 | [test_docproc] Đọc PDF nhiều trang, lọc Header/Footer & gắn số trang| ĐẠT
+PASS 13 | [test_docproc] Bắt lỗi PDF khóa mật khẩu, PDF scan, rỗng & hỏng byte| ĐẠT
+PASS 14 | [test_docproc] Từ chối định dạng tệp không hỗ trợ (.txt, .exe...)  | ĐẠT
+PASS 15 | [test_docproc] Kiểm tra độ gối lặp Chunk Overlap & bộ chia dự phòng| ĐẠT
+PASS 16 | [test_rag] Khởi tạo lười (Lazy Load) không ép tải sớm mô hình E5   | ĐẠT
+PASS 17 | [test_rag] Tự động gắn tiền tố query:/passage: E5 & chuẩn hóa L2   | ĐẠT
+PASS 18 | [test_rag] Tương thích mô hình không thuộc họ E5 & danh sách rỗng  | ĐẠT
+PASS 19 | [test_rag] Chặn khởi tạo VectorStore với số chiều không hợp lệ     | ĐẠT
+PASS 20 | [test_rag] Lưu trữ nguyên tử faiss_index.bin + chunks.pkl & nạp lại| ĐẠT
+PASS 21 | [test_rag] Cô lập đa người dùng chống hiện tượng Top-K Crowding    | ĐẠT
+PASS 22 | [test_rag] Lọc phạm vi tìm kiếm chính xác theo danh sách document_id| ĐẠT
+PASS 23 | [test_rag] Xóa tài liệu tái tạo chỉ mục FAISS & chặn xóa chéo User | ĐẠT
+PASS 24 | [test_rag] Xóa toàn bộ vector của 1 User giữ nguyên dữ liệu User khác| ĐẠT
+PASS 25 | [test_rag] Tương thích metadata cũ & tự phục hồi khi hỏng file đĩa | ĐẠT
+PASS 26 | [test_rag] An toàn đa luồng (Thread-safety) khi thêm/tìm/xóa đồng thời| ĐẠT
+PASS 27 | [test_rag] Mở rộng câu hỏi nối tiếp ngắn (< 8 từ) từ lịch sử chat  | ĐẠT
+PASS 28 | [test_rag] Vòng đời đầy đủ RAGEngine: lập chỉ mục, truy xuất & xóa | ĐẠT
+PASS 29 | [test_chatbot] Chặn khởi tạo GeminiClient khi thiếu/placeholder Key| ĐẠT
+PASS 30 | [test_chatbot] Tự động Retry lũy thừa & chuyển Model Fallback 503/429| ĐẠT
+PASS 31 | [test_chatbot] Dừng ngay không Retry vô ích với lỗi 401, 403, 404  | ĐẠT
+PASS 32 | [test_chatbot] Bắt lỗi phản hồi rỗng & tự động che khóa [REDACTED] | ĐẠT
+PASS 33 | [test_chatbot] Chỉ trả về nguồn được trích dẫn & bác bỏ số nguồn ảo| ĐẠT
+PASS 34 | [test_chatbot] Định dạng Prompt, nhãn trích dẫn & giới hạn lịch sử | ĐẠT
+PASS 35 | [test_chatbot] Tự động Abstain khi chưa có tài liệu hoặc dưới ngưỡng| ĐẠT
+PASS 36 | [test_chatbot] LRU Cache, tự xóa Cache khi đổi tài liệu & tự Abstain| ĐẠT
+PASS 37 | [test_api] Endpoint /api/health an toàn & chặn truy cập trái phép 401| ĐẠT
+PASS 38 | [test_api] Vòng đời Đăng ký/Đăng nhập/Đăng xuất & cờ bảo mật Cookie| ĐẠT
+PASS 39 | [test_api] Giữ an toàn bản ghi SQL Server & file gốc khi lỗi đĩa   | ĐẠT
+PASS 40 | [test_api] Chống Path Traversal khi Upload, Rollback lỗi & ghi đè  | ĐẠT
+PASS 41 | [test_api] Luồng Chat RAG đa lượt, cách ly 2 User, xử lý lỗi LLM 502| ĐẠT
+PASS 42 | [test_api] Trích dẫn đúng số trang PDF, chặn file quá lớn 413 & Reset| ĐẠT
+PASS 43 | [test_api] Kiểm tra cấu trúc giao diện SPA tiếng Việt & chống XSS  | ĐẠT
+---------------------------------------------------------------------------------
+TỔNG KẾT UNIT & INTEGRATION TESTS: 43/43 TEST CASES ĐẠT CHUẨN (100%)
+
+
+3.3. DANH SÁCH 19 KỊCH BẢN KIỂM THỬ NHANH OFFLINE (`test_offline.py`)
+
+Mã Check   | Nội Dung Kiểm Tra Xuyên Suốt                                    | Kết Quả
+-----------+-----------------------------------------------------------------+---------
+OFFLINE 01 | Facade chatbot.RAGChatbot nạp tệp DOCX mẫu (5 đoạn)             | ĐẠT
+OFFLINE 02 | Facade RAGChatbot.ask() trả về câu trả lời kèm nguồn hợp lệ     | ĐẠT
+OFFLINE 03 | Facade xóa tài liệu khỏi kho lưu trữ sạch sẽ                    | ĐẠT
+OFFLINE 04 | Facade xác nhận chỉ mục FAISS về đúng 0 đoạn sau khi xóa        | ĐẠT
+OFFLINE 05 | Endpoint /api/health phản hồi trạng thái hoạt động tốt          | ĐẠT
+OFFLINE 06 | Chặn truy cập /api/documents khi chưa đăng nhập (HTTP 401)      | ĐẠT
+OFFLINE 07 | Đăng ký tài khoản sinhvien01 & khởi tạo phiên đăng nhập (201)   | ĐẠT
+OFFLINE 08 | Upload DOCX hợp lệ qua /api/documents/upload (tạo 5 đoạn)       | ĐẠT
+OFFLINE 09 | Từ chối tệp ghichu.txt không thuộc định dạng hỗ trợ             | ĐẠT
+OFFLINE 10 | Hỏi câu trong phạm vi tài liệu -> trả về nguồn trích dẫn        | ĐẠT
+OFFLINE 11 | Truy xuất trúng đoạn văn chứa từ khóa chuyên môn 'Retriever'    | ĐẠT
+OFFLINE 12 | Bảo toàn đúng metadata phân cấp mục ('Giới thiệu... > 2. Ba...')| ĐẠT
+OFFLINE 13 | Hỏi lặp lại câu độc lập -> phản hồi tức thì từ bộ nhớ đệm LRU   | ĐẠT
+OFFLINE 14 | Hỏi câu ngoài tài liệu -> tự động từ chối trả lời (Abstain)     | ĐẠT
+OFFLINE 15 | Gửi câu hỏi rỗng toàn khoảng trắng -> chặn với mã HTTP 400      | ĐẠT
+OFFLINE 16 | Lưu và đọc lại đồng bộ cặp tệp faiss_index.bin + chunks.pkl     | ĐẠT
+OFFLINE 17 | Endpoint /api/dashboard/stats tổng hợp đúng số liệu thực tế     | ĐẠT
+OFFLINE 18 | Xóa tài liệu qua DELETE /api/documents/<id> thành công          | ĐẠT
+OFFLINE 19 | Xác nhận kho FAISS về 0 đoạn ngay sau khi xóa tài liệu          | ĐẠT
+------------------------------------------------------------------------------
+TỔNG KẾT OFFLINE END-TO-END: 19/19 BƯỚC KIỂM TRA ĐẠT CHUẨN (100%)
+
+
+3.4. BẢNG KẾT QUẢ THỰC NGHIỆM ĐÁNH GIÁ TRUY XUẤT & CHỐNG ẢO GIÁC (`evaluate.py`)
+(Chạy thực tế với mô hình `intfloat/multilingual-e5-small`, `TOP_K=5`, `MIN_SCORE=0.80`
+trên học liệu `sample_docs/Gioi_thieu_RAG_mau.docx` và bộ câu hỏi `bo_cau_hoi.json`)
+
+STT | Câu Hỏi Kiểm Chuẩn                              | Kỳ Vọng | Điểm Cosine | Độ Trễ | Kết Quả
+----+-------------------------------------------------+---------+-------------+--------+-----------
+01  | RAG là gì?                                      | Trong TL|    0.916    |  33 ms | HIT (ĐẠT)
+02  | Một hệ thống RAG gồm những thành phần nào?      | Trong TL|    0.910    |  24 ms | HIT (ĐẠT)
+03  | Vì sao cần gối lặp (overlap) khi chia đoạn?     | Trong TL|    0.838    |  22 ms | HIT (ĐẠT)
+04  | FAISS hỗ trợ những loại chỉ mục nào?            | Trong TL|    0.886    |  23 ms | HIT (ĐẠT)
+05  | Làm thế nào để giảm hiện tượng ảo giác?         | Trong TL|    0.890    |  21 ms | HIT (ĐẠT)
+06  | Thủ đô của nước Pháp là gì?                     | Ngoài TL|    0.757    |  21 ms | ABSTAIN OK
+07  | Công thức nấu phở bò như thế nào?               | Ngoài TL|    0.773    |  22 ms | ABSTAIN OK
+----+-------------------------------------------------+---------+-------------+--------+-----------
+TỔNG KẾT THỰC NGHIỆM: Hit Rate = 5/5 (100.0%) | Abstain Đúng = 2/2 (100.0%) | Trung bình = 23.7 ms
+
+
+================================================================================
+PHẦN IV: CÁC LỖI TỪNG PHÁT HIỆN VÀ BIỆN PHÁP KHẮC PHỤC (BUG LOG)
+================================================================================
+
+1. Lỗi: Mất dấu tiếng Việt hoặc đứt cấu trúc tiêu đề khi trích xuất một số file PDF bài giảng
+   - Nguyên nhân: Thư viện `PyPDF2` đơn thuần xử lý bảng mã font tiếng Việt ghép dấu trên một số PDF xuất từ Word/LaTeX chưa triệt để và chỉ gắn nhãn cứng `Trang i`.
+   - Khắc phục: Tích hợp ưu tiên `PyMuPDF (fitz)` kết hợp chuẩn hóa Unicode `NFC`, đồng thời xây dựng bộ nhận diện phân cấp kế thừa tự động `PHẦN / CHƯƠNG > Mục 1.1...` trong `core/document_processor.py`.
+
+2. Lỗi: Thiếu ý cuối mục khi người dùng yêu cầu trình bày trọn vẹn một Phần / Chương / Mục dài
+   - Nguyên nhân: Truy xuất ngữ nghĩa thuần túy chỉ lấy `TOP_K = 5` đoạn có điểm cao nhất nên có thể bỏ sót các đoạn liệt kê nằm ở nửa sau của cùng một mục lớn.
+   - Khắc phục: Nâng cấp `Retriever._search_by_section` trong `core/rag_engine.py` tự động phát hiện câu hỏi nhắm vào `phần X` / `chương X` / `mục X.Y` và gom đầy đủ các đoạn thuộc mục đó theo đúng thứ tự `chunk_index`.
+
+3. Lỗi: Gián đoạn trả lời khi model Gemini mặc định bị quá tải tạm thời (HTTP 429 / 503)
+   - Nguyên nhân: Thông báo lỗi `429 Quota/Rate Limit` của Google đôi khi chứa từ `"api key"` khiến bộ phân loại cũ nhầm thành lỗi sai khóa API và dừng ngay không thử lại.
+   - Khắc phục: Chuẩn hóa thứ tự phân loại mã `429` lên trước `401/403`, bổ sung cơ chế `Exponential Backoff Retry` kết hợp chuyển đổi tự động sang chuỗi `Model Fallback` (`gemini-3.5-flash-lite` -> `gemini-3.5-flash` -> `gemini-3.6-flash` -> `gemini-3.8-flash`) và cách ly tạm `Cooldown 60s` cho model đang quá tải.
+
+4. Lỗi: Hiện tượng "Top-K Crowding" khi nhiều người dùng cùng nạp tài liệu vào chung chỉ mục FAISS
+   - Nguyên nhân: Nếu tìm `Top-K` toàn cục trên FAISS rồi mới lọc theo `user_id`, trường hợp User B có nhiều đoạn điểm cao sẽ đẩy hết kết quả của User A ra khỏi `Top-K`.
+   - Khắc phục: Cài đặt cơ chế lọc phạm vi sở hữu `(user_id, document_ids)` trước khi xếp hạng kết quả trong `VectorStore.search`, đảm bảo mỗi tài khoản luôn nhận đủ `Top-K` đoạn tốt nhất của chính mình mà không bao giờ lộ dữ liệu chéo.
+
+5. Lỗi: Nguy cơ lệch dữ liệu giữa SQL Server và FAISS nếu quá trình ghi file chỉ mục gặp lỗi đĩa
+   - Nguyên nhân: Nếu xóa bản ghi trong SQL Server trước khi ghi lại `faiss_index.bin` và `chunks.pkl`, khi file đĩa bị khóa (`PermissionError`) sẽ dẫn tới mất bản ghi DB trong khi vector vẫn còn.
+   - Khắc phục: Áp dụng ghi đĩa nguyên tử qua file tạm (`os.replace`) và đảo thứ tự giao dịch tại `routes/document_routes.py`: chỉ xóa bản ghi SQL Server và file vật lý sau khi cập nhật FAISS thành công hoàn toàn.
+
+6. Lỗi: Môi trường ảo `venv` đóng gói sẵn bị lỗi đường dẫn cứng khi giải nén sang máy Windows khác
+   - Nguyên nhân: Các tệp thực thi trong `venv` lưu đường dẫn tuyệt đối của máy gốc.
+   - Khắc phục: Nâng cấp kịch bản `run.bat` tự động kiểm tra tính hợp lệ của Python (`3.10`–`3.14`), ưu tiên `.venv` hoạt động tốt hoặc tự động khởi tạo môi trường mới `.venv-local` và cài đặt thư viện sạch sẽ.
+
+
+================================================================================
+PHẦN V: KẾT LUẬN & ĐÁNH GIÁ CHẤT LƯỢNG HỆ THỐNG
+================================================================================
+
+1. Đánh giá chung:
+   - Hệ thống Chatbot Hỏi Đáp Tài Liệu Học Tập (`API_PDF_CHATBOT` — RAG Study Bot) phiên bản 2.0 đã hoàn thành toàn diện 100% các yêu cầu kiến trúc, nghiệp vụ và bảo mật của học phần IT6094 – Trí tuệ nhân tạo.
+   - Toàn bộ mã nguồn vượt qua tuyệt đối **43/43** kịch bản Unit & Integration Test (`unittest`), **19/19** kịch bản End-to-End Offline (`test_offline.py`) và đạt **100% độ chính xác truy xuất & chống ảo giác** trên bộ câu hỏi thực nghiệm (`evaluate.py`) với độ trễ truy xuất trung bình chỉ **23.7 ms**.
+
+2. Tiêu chí sẵn sàng bàn giao & bảo vệ đồ án (Readiness for Handover & Defense):
+   - Tính chính xác & Minh bạch học thuật: Câu trả lời bám sát tuyệt đối tài liệu người học tải lên, trích dẫn rõ `[Nguồn i]` tới tận mục và số trang, từ chối dứt khoát câu hỏi ngoài tài liệu.
+   - Tính an toàn & Đa người dùng: Cô lập chặt chẽ tài khoản, tài liệu, lịch sử chat và không gian vector; chống hiệu quả SQL Injection, XSS và Path Traversal.
+   - Tính tiện dụng & Đa nền tảng giao diện: Khởi chạy 1 chạm trên Windows bằng `run.bat`, giao diện Web SPA trực quan hỗ trợ cả Desktop/Mobile, kèm đầy đủ chế độ CLI Terminal và Streamlit phục vụ trình diễn linh hoạt.
+
+================================================================================
+HẾT TÀI LIỆU HƯỚNG DẪN VÀ KẾT QUẢ KIỂM THỬ
+================================================================================

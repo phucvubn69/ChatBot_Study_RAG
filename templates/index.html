@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RAG Study Bot — Trợ lý hỏi đáp tài liệu học tập</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body data-max-mb="{{ max_mb|default(50) }}" data-gemini-configured="{{ 'true' if gemini_configured else 'false' }}">
+
+  <!-- Màn hình chờ kiểm tra phiên đăng nhập -->
+  <div id="bootLoader" class="boot-loader" role="status" aria-live="polite">
+    <div class="boot-spinner" aria-hidden="true"></div>
+    <p>Đang khởi tạo không gian học tập…</p>
+  </div>
+
+  <!-- Màn hình Đăng nhập / Đăng ký -->
+  <section id="authView" class="auth-view" hidden aria-label="Xác thực tài khoản">
+    <div class="auth-aside">
+      <div class="auth-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+            <path d="M8 7h8"/>
+            <path d="M8 11h6"/>
+          </svg>
+        </span>
+        <div>
+          <span class="auth-brand-name">RAG Study Bot</span>
+          <span class="auth-brand-sub">Không gian tra cứu học thuật</span>
+        </div>
+      </div>
+
+      <div class="auth-pitch">
+        <h1>Hỏi đáp chính xác trên chính tài liệu học tập của bạn</h1>
+        <p>Nạp giáo trình, bài giảng hoặc báo cáo định dạng PDF và DOCX. Hệ thống truy xuất đúng ngữ cảnh và trích dẫn rõ từng trang nguồn.</p>
+      </div>
+
+      <ul class="auth-highlights">
+        <li>
+          <span class="highlight-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+          </span>
+          <div>
+            <strong>Phân tách & lập chỉ mục thông minh</strong>
+            <span>Hỗ trợ tài liệu tiếng Việt, giữ nguyên cấu trúc mục và số trang.</span>
+          </div>
+        </li>
+        <li>
+          <span class="highlight-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+          </span>
+          <div>
+            <strong>Trích dẫn nguồn minh bạch</strong>
+            <span>Hiển thị đoạn văn gốc, phần trăm tương đồng và từ chối suy diễn khi thiếu dữ liệu.</span>
+          </div>
+        </li>
+        <li>
+          <span class="highlight-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </span>
+          <div>
+            <strong>Kho tài liệu & lịch sử riêng biệt</strong>
+            <span>Lưu trữ tách biệt theo từng tài khoản, dễ dàng tiếp tục các phiên ôn tập.</span>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <div class="auth-main">
+      <div class="auth-panel">
+        <div class="auth-tabs" role="tablist" aria-label="Chọn hình thức xác thực">
+          <button type="button" id="tabLogin" class="auth-tab is-active" role="tab" aria-selected="true" aria-controls="loginForm">Đăng nhập</button>
+          <button type="button" id="tabRegister" class="auth-tab" role="tab" aria-selected="false" aria-controls="registerForm">Tạo tài khoản</button>
+        </div>
+
+        <div id="authAlert" class="form-alert" role="alert" hidden></div>
+
+        <!-- Form Đăng nhập -->
+        <form id="loginForm" class="auth-form" novalidate>
+          <h2>Chào mừng trở lại</h2>
+          <p class="auth-form-desc">Nhập tên đăng nhập hoặc email để tiếp tục học tập.</p>
+
+          <div class="field">
+            <label for="loginIdentifier">Tên đăng nhập hoặc email</label>
+            <input id="loginIdentifier" name="identifier" type="text" autocomplete="username" placeholder="vd: nguyenvana hoặc email@domain.vn" required>
+            <span class="field-error" id="loginIdentifierErr"></span>
+          </div>
+
+          <div class="field">
+            <label for="loginPassword">Mật khẩu</label>
+            <div class="password-wrap">
+              <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu của bạn" required>
+              <button type="button" class="icon-toggle" data-toggle-pw="loginPassword" aria-label="Hiện hoặc ẩn mật khẩu">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+            <span class="field-error" id="loginPasswordErr"></span>
+          </div>
+
+          <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-full">
+            <span>Đăng nhập</span>
+          </button>
+        </form>
+
+        <!-- Form Đăng ký -->
+        <form id="registerForm" class="auth-form" novalidate hidden>
+          <h2>Tạo tài khoản học tập</h2>
+          <p class="auth-form-desc">Lưu trữ tài liệu PDF/DOCX và lịch sử hỏi đáp cá nhân.</p>
+
+          <div class="field">
+            <label for="regFullName">Họ và tên <span class="label-opt">(không bắt buộc)</span></label>
+            <input id="regFullName" name="full_name" type="text" autocomplete="name" placeholder="vd: Nguyễn Văn An">
+            <span class="field-error" id="regFullNameErr"></span>
+          </div>
+
+          <div class="field">
+            <label for="regUsername">Tên đăng nhập</label>
+            <input id="regUsername" name="username" type="text" autocomplete="username" placeholder="3–40 ký tự (chữ, số, _, ., -)" required>
+            <span class="field-error" id="regUsernameErr"></span>
+          </div>
+
+          <div class="field">
+            <label for="regEmail">Email</label>
+            <input id="regEmail" name="email" type="email" autocomplete="email" placeholder="ban@truonghoc.edu.vn" required>
+            <span class="field-error" id="regEmailErr"></span>
+          </div>
+
+          <div class="field">
+            <label for="regPassword">Mật khẩu</label>
+            <div class="password-wrap">
+              <input id="regPassword" name="password" type="password" autocomplete="new-password" placeholder="Tối thiểu 6 ký tự" required>
+              <button type="button" class="icon-toggle" data-toggle-pw="regPassword" aria-label="Hiện hoặc ẩn mật khẩu">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              </button>
+            </div>
+            <span class="field-error" id="regPasswordErr"></span>
+          </div>
+
+          <div class="field">
+            <label for="regPasswordConfirm">Nhập lại mật khẩu</label>
+            <input id="regPasswordConfirm" name="password_confirm" type="password" autocomplete="new-password" placeholder="Xác nhận mật khẩu" required>
+            <span class="field-error" id="regPasswordConfirmErr"></span>
+          </div>
+
+          <button type="submit" id="registerSubmitBtn" class="btn btn-primary btn-full">
+            <span>Tạo tài khoản</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ứng dụng chính sau khi đăng nhập -->
+  <div id="appShell" class="app-shell" hidden>
+    <!-- Thanh đầu trang dành cho màn hình nhỏ -->
+    <header class="mobile-bar">
+      <button type="button" id="sidebarToggleBtn" class="icon-btn" aria-label="Mở thanh điều hướng" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+      <span id="mobileViewTitle" class="mobile-bar-title">RAG Study Bot</span>
+      <button type="button" id="mobileNewChatBtn" class="icon-btn" aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+      </button>
+    </header>
+
+    <div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
+
+    <!-- Thanh điều hướng bên trái -->
+    <aside id="sidebar" class="sidebar" aria-label="Thanh điều hướng và lịch sử">
+      <div class="sidebar-top">
+        <div class="brand">
+          <span class="brand-mark brand-mark-sm" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+              <path d="M8 7h8"/>
+              <path d="M8 11h6"/>
+            </svg>
+          </span>
+          <div class="brand-copy">
+            <span class="brand-title">RAG Study Bot</span>
+            <span class="brand-sub">Trợ lý tài liệu</span>
+          </div>
+        </div>
+        <button type="button" id="sidebarCloseBtn" class="icon-btn sidebar-close-btn" aria-label="Đóng thanh điều hướng">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sidebar-action">
+        <button type="button" id="newChatBtn" class="btn btn-primary btn-full">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span>Cuộc trò chuyện mới</span>
+        </button>
+      </div>
+
+      <nav class="primary-nav" aria-label="Khu vực làm việc">
+        <button type="button" class="nav-item is-active" data-view="dashboard" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="14" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/>
+          </svg>
+          <span>Tổng quan</span>
+        </button>
+        <button type="button" class="nav-item" data-view="chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+          <span>Trợ lý AI</span>
+        </button>
+        <button type="button" class="nav-item" data-view="documents">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+          </svg>
+          <span>Tài liệu</span>
+          <span id="navDocBadge" class="nav-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="history-section">
+        <div class="history-header">
+          <span>Lịch sử hội thoại</span>
+          <span id="convCountBadge" class="count-pill">0</span>
+        </div>
+        <ul id="convList" class="conv-list" aria-label="Danh sách hội thoại"></ul>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="user-card">
+          <span id="userAvatar" class="user-avatar" aria-hidden="true">SV</span>
+          <div class="user-info">
+            <div id="userDisplayName" class="user-name">Người dùng</div>
+            <div id="userEmail" class="user-email">email@domain.vn</div>
+          </div>
+          <button type="button" id="logoutBtn" class="icon-btn" title="Đăng xuất" aria-label="Đăng xuất">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Không gian làm việc chính -->
+    <main class="workspace">
+      <!-- Banner cảnh báo thiếu GEMINI_API_KEY -->
+      <div id="keyBanner" class="banner" role="alert" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/>
+          <line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+        <span>Chưa cấu hình <strong>GEMINI_API_KEY</strong>. Hãy điền khóa API trong tệp <code>.env</code> rồi khởi động lại máy chủ để sử dụng tính năng sinh câu trả lời.</span>
+      </div>
+
+      <!-- VIEW 1: TỔNG QUAN (DASHBOARD) -->
+      <section id="viewDashboard" class="view is-active" aria-labelledby="dashboardHeading">
+        <div class="view-container">
+          <header class="view-header">
+            <div>
+              <h1 id="dashboardHeading">Tổng quan học tập</h1>
+              <p class="view-subtitle" id="dashboardGreeting">Theo dõi kho tài liệu và các phiên hỏi đáp gần đây của bạn.</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" id="quickUploadBtn" class="btn btn-secondary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                <span>Tải tài liệu</span>
+              </button>
+              <button type="button" id="quickChatBtn" class="btn btn-primary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+                <span>Bắt đầu hỏi đáp</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Thanh chỉ số tổng hợp (unified ledger bar) -->
+          <div class="metrics-strip" role="region" aria-label="Thống kê hệ thống">
+            <div class="metric-cell">
+              <span class="metric-label">Tài liệu đã nạp</span>
+              <strong id="statDocs" class="metric-value">0</strong>
+              <span id="statDocsSub" class="metric-sub">0 PDF · 0 DOCX</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Đoạn đã lập chỉ mục</span>
+              <strong id="statChunks" class="metric-value">0</strong>
+              <span id="statStorageSub" class="metric-sub">0 KB lưu trữ</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Hội thoại & tin nhắn</span>
+              <strong id="statConvs" class="metric-value">0</strong>
+              <span id="statMsgsSub" class="metric-sub">0 tin nhắn đã lưu</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Trạng thái Gemini AI</span>
+              <div id="statGeminiStatus" class="metric-status">
+                <span class="status-dot" aria-hidden="true"></span>
+                <span>Đang kiểm tra…</span>
+              </div>
+              <span id="statModelSub" class="metric-sub mono-text">—</span>
+            </div>
+          </div>
+
+          <!-- Hai cột nội dung gần đây -->
+          <div class="dashboard-columns">
+            <section class="panel-surface" aria-labelledby="recentDocsHeading">
+              <div class="panel-head">
+                <h2 id="recentDocsHeading">Tài liệu gần đây</h2>
+                <button type="button" class="text-btn" data-go-view="documents">Quản lý tất cả</button>
+              </div>
+              <div id="recentDocsList" class="list-rows"></div>
+            </section>
+
+            <section class="panel-surface" aria-labelledby="recentConvsHeading">
+              <div class="panel-head">
+                <h2 id="recentConvsHeading">Hội thoại gần đây</h2>
+                <button type="button" class="text-btn" id="dashNewChatLink">Tạo mới</button>
+              </div>
+              <div id="recentConvsList" class="list-rows"></div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: QUẢN LÝ TÀI LIỆU & UPLOAD -->
+      <section id="viewDocuments" class="view" aria-labelledby="docsHeading" hidden>
+        <div class="view-container">
+          <header class="view-header">
+            <div>
+              <h1 id="docsHeading">Quản lý tài liệu</h1>
+              <p class="view-subtitle" id="docsSummary">Chưa có tài liệu nào được lập chỉ mục.</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" id="resetBtn" class="btn btn-danger-outline" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6"/>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                  <path d="M10 11v6"/>
+                  <path d="M14 11v6"/>
+                </svg>
+                <span>Xoá tất cả</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Vùng tải lên kéo thả -->
+          <label class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả tệp PDF hoặc DOCX để tải lên">
+            <input type="file" id="fileInput" accept=".pdf,.docx" multiple hidden>
+            <span class="dz-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </span>
+            <span class="dz-title">Kéo thả tệp PDF hoặc DOCX vào đây, hoặc bấm để chọn</span>
+            <span class="dz-hint">Hỗ trợ tải nhiều tệp cùng lúc · tối đa {{ max_mb|default(50) }} MB mỗi tệp</span>
+          </label>
+
+          <div id="uploadStatus" class="upload-status" aria-live="polite"></div>
+
+          <!-- Thanh lọc và tìm kiếm tài liệu -->
+          <div class="docs-toolbar">
+            <div class="search-field">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input type="search" id="docSearchInput" placeholder="Tìm theo tên tài liệu…" aria-label="Tìm theo tên tài liệu">
+            </div>
+
+            <div class="filter-group" role="group" aria-label="Lọc theo định dạng tệp">
+              <button type="button" class="filter-btn is-active" data-doc-filter="all" aria-pressed="true">Tất cả</button>
+              <button type="button" class="filter-btn" data-doc-filter="pdf" aria-pressed="false">PDF</button>
+              <button type="button" class="filter-btn" data-doc-filter="docx" aria-pressed="false">DOCX</button>
+            </div>
+          </div>
+
+          <!-- Danh sách tài liệu -->
+          <div class="panel-surface">
+            <div class="doc-table-head" aria-hidden="true">
+              <span>Tên tài liệu</span>
+              <span>Chỉ mục</span>
+              <span>Dung lượng</span>
+              <span>Ngày tải lên</span>
+              <span>Thao tác</span>
+            </div>
+            <ul id="docList" class="doc-list" aria-label="Danh sách tài liệu đã tải lên"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: KHU VỰC CHATBOT TRUNG TÂM -->
+      <section id="viewChat" class="view view-chat" aria-labelledby="chatTitle" hidden>
+        <header class="chat-header">
+          <div class="chat-header-left">
+            <div class="chat-title-row">
+              <h2 id="chatTitle" class="chat-title">Cuộc trò chuyện mới</h2>
+              <button type="button" id="renameActiveConvBtn" class="icon-btn icon-btn-sm" title="Đổi tên hội thoại" aria-label="Đổi tên hội thoại hiện tại" hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9"/>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                </svg>
+              </button>
+            </div>
+            <span id="docCount" class="chat-subtitle">Chưa có tài liệu</span>
+          </div>
+
+          <div class="chat-header-actions">
+            <div class="scope-dropdown">
+              <button type="button" id="scopeToggleBtn" class="btn btn-secondary btn-sm" aria-expanded="false" aria-controls="scopePopover">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+                </svg>
+                <span id="scopeBtnLabel">Phạm vi tài liệu</span>
+              </button>
+              <div id="scopePopover" class="scope-popover" role="dialog" aria-label="Chọn tài liệu để tra cứu" hidden>
+                <div class="scope-popover-head">
+                  <strong>Chọn tài liệu tra cứu</strong>
+                  <button type="button" id="scopeClearBtn" class="text-btn">Tất cả</button>
+                </div>
+                <p class="scope-popover-hint">Bỏ chọn tất cả để tìm trên toàn bộ kho tài liệu của bạn.</p>
+                <div id="scopeList" class="scope-list"></div>
+              </div>
+            </div>
+
+            <button type="button" id="clearChat" class="btn btn-secondary btn-sm" title="Bắt đầu cuộc trò chuyện mới">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              <span>Hội thoại mới</span>
+            </button>
+          </div>
+        </header>
+
+        <div id="messages" class="messages" role="log" aria-live="polite" aria-label="Nội dung hội thoại"></div>
+
+        <div class="composer-shell">
+          <div id="activeScopeBar" class="active-scope-bar" hidden></div>
+          <div class="composer">
+            <textarea id="input" rows="1" maxlength="2000" placeholder="Đặt câu hỏi về tài liệu học tập của bạn…" aria-label="Nhập câu hỏi"></textarea>
+            <button type="button" id="sendBtn" class="send-btn" title="Gửi câu hỏi (Enter)" aria-label="Gửi câu hỏi">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="22" y1="2" x2="11" y2="13"/>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+              </svg>
+            </button>
+          </div>
+          <div class="composer-foot">
+            <span class="composer-hint">Enter để gửi · Shift + Enter để xuống dòng</span>
+            <span id="charCounter" class="char-counter">0 / 2000</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Hộp thoại xác nhận thao tác xoá dữ liệu -->
+  <dialog id="confirmDialog" class="confirm-dialog" aria-labelledby="confirmTitle" aria-describedby="confirmDesc">
+    <div class="confirm-body">
+      <h3 id="confirmTitle">Xác nhận thao tác</h3>
+      <p id="confirmDesc"></p>
+      <div class="confirm-actions">
+        <button type="button" id="confirmCancelBtn" class="btn btn-secondary">Huỷ bỏ</button>
+        <button type="button" id="confirmOkBtn" class="btn btn-danger">Xác nhận xoá</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Thông báo nổi (Toast) -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

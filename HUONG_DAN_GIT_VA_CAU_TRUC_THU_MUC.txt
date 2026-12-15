@@ -1,0 +1,385 @@
+========================================================================================
+  HƯỚNG DẪN ĐẨY GIT, CẤU TRÚC THƯ MỤC & VẬN HÀNH HỆ THỐNG CHATBOT HỎI ĐÁP TÀI LIỆU RAG
+========================================================================================
+Tên dự án         : API_PDF_CHATBOT — RAG Study Bot (Chatbot Hỏi Đáp Tài Liệu Học Tập)
+Học phần          : IT6094 - Trí tuệ nhân tạo (Trường Đại học Công nghiệp Hà Nội - HaUI)
+Phiên bản         : 2.0 Multi-Tenant RAG Web Application (Operate Mode)
+Nền tảng          : Python 3.10+, Flask 3.x, Microsoft SQL Server (pyodbc / SSMS), FAISS, SentenceTransformers, Gemini API
+Ngày hoàn thiện   : 06/12/2026
+Trạng thái Test   : 43/43 Unit & Integration Tests + 19/19 Offline Tests PASS 100%
+========================================================================================
+
+MỤC LỤC TÀI LIỆU:
+1. HƯỚNG DẪN ĐẨY MÃ NGUỒN LÊN GITHUB / GITLAB CHI TIẾT TỪ A ĐẾN Z
+2. BẢN ĐỒ CẤU TRÚC THƯ MỤC DỰ ÁN & VAI TRÒ TỪNG TỆP TIN
+3. HƯỚNG DẪN CÀI ĐẶT MÔI TRƯỜNG, CẤU HÌNH API KEY & KHỞI CHẠY ỨNG DỤNG
+4. CƠ CHẾ TÀI KHOẢN ĐA NGƯỜI DÙNG, CÔ LẬP DỮ LIỆU & BỘ HỌC LIỆU MẪU
+5. TỔNG HỢP CÁC TÍNH NĂNG ĐÃ ĐƯỢC CHUẨN HÓA VÀ NÂNG CẤP ĐẶC SẮC
+6. HƯỚNG DẪN CHẠY KIỂM THỬ TỰ ĐỘNG (TEST SUITE) & ĐÁNH GIÁ HIỆU NĂNG RAG
+
+========================================================================================
+1. HƯỚNG DẪN ĐẨY MÃ NGUỒN LÊN GITHUB / GITLAB CHI TIẾT TỪ A ĐẾN Z
+========================================================================================
+
+Dự án đã được trang bị sẵn tệp ".gitignore" nhằm tự động loại bỏ các tệp nhạy cảm và dữ liệu
+sinh tự động (như tệp ".env" chứa khóa GEMINI_API_KEY, môi trường ảo ".venv/", "venv/", chỉ mục
+"faiss_index.bin", "chunks.pkl" và thư mục tài liệu riêng tư "uploads/*") để đảm bảo an toàn
+bảo mật tuyệt đối khi đưa lên kho lưu trữ trực tuyến.
+
+Để đưa toàn bộ mã nguồn lên tài khoản GitHub hoặc GitLab của bạn, hãy thực hiện tuần tự theo
+các bước dưới đây:
+
+BƯỚC 1: TẠO REPOSITORY TRÊN GITHUB / GITLAB
+1. Đăng nhập vào tài khoản GitHub (https://github.com) hoặc GitLab (https://gitlab.com).
+2. Bấm vào nút "New" (hoặc biểu tượng dấu "+") để tạo một Repository mới.
+3. Đặt tên Repository, ví dụ: "API_PDF_CHATBOT" hoặc "RAG_Study_Bot".
+4. Chọn chế độ Public hoặc Private tùy nhu cầu nộp bài / chia sẻ nhóm.
+5. LƯU Ý QUAN TRỌNG: KHÔNG tích chọn "Add a README file", "Add .gitignore" hay "Choose a license"
+   (vì thư mục dự án trên máy bạn đã có sẵn đầy đủ README.md và .gitignore chuẩn, nếu tích chọn
+   sẽ phát sinh xung đột lịch sử commit lần đầu).
+6. Bấm "Create repository".
+7. Sao chép đường dẫn URL của Repository vừa tạo, có dạng:
+   - HTTPS: https://github.com/<tai-khoan-cua-ban>/API_PDF_CHATBOT.git
+   - Hoặc SSH: git@github.com:<tai-khoan-cua-ban>/API_PDF_CHATBOT.git
+
+BƯỚC 2: MỞ POWERSHELL / TERMINAL TẠI THƯ MỤC GỐC CỦA CHƯƠNG TRÌNH
+1. Mở PowerShell hoặc Command Prompt trên Windows.
+2. Di chuyển vào đúng thư mục gốc chứa mã nguồn chương trình:
+   cd "C:\Users\DELL\Downloads\API_PDF_CHATBOT_da_sua\API_PDF_CHATBOT"
+
+   (Lưu ý: Dữ liệu chính thức hiện được lưu trên Microsoft SQL Server, không nằm trong tệp
+   mã nguồn. Nếu trong thư mục vẫn còn tệp sao lưu cũ "app.db" và không muốn đẩy lên GitHub,
+   bạn có thể xóa tệp đó hoặc thêm dòng "app.db*" vào tệp ".gitignore" trước khi commit).
+
+BƯỚC 3: KHỞI TẠO KHO GIT CỤC BỘ, KẾT NỐI VÀ ĐẨY MÃ NGUỒN LÊN GITHUB
+Chạy lần lượt các lệnh sau (thay đường link URL bằng link GitHub bạn vừa sao chép ở Bước 1):
+
+   git init
+   git add -A
+   git commit -m "Hoan thien ma nguon he thong API_PDF_CHATBOT - RAG Study Bot"
+   git branch -M main
+   git remote add origin https://github.com/<tai-khoan-cua-ban>/API_PDF_CHATBOT.git
+   git push -u origin main
+
+(Nếu trình duyệt hoặc cửa sổ Git Credential Manager bật lên yêu cầu đăng nhập, bạn chọn
+"Sign in with your browser" hoặc nhập Personal Access Token (PAT) của GitHub).
+
+BƯỚC 4: QUY TRÌNH LƯU VÀ ĐẨY THAY ĐỔI TRONG NHỮNG LẦN TIẾP THEO
+Mỗi khi bạn chỉnh sửa mã nguồn và muốn cập nhật lên GitHub, chỉ cần chạy 3 lệnh ngắn gọn:
+   git add -A
+   git commit -m "noi dung thay doi cua ban"
+   git push
+
+BƯỚC 5: XỬ LÝ SỰ CỐ THƯỜNG GẶP KHI ĐẨY GIT
+- Trường hợp báo lỗi "remote origin already exists":
+  Chạy lệnh: git remote set-url origin <URL_MOI_CUA_BAN>
+- Trường hợp báo lỗi "failed to push some refs (fetch first)":
+  Chạy lệnh: git pull origin main --rebase
+  Sau đó chạy: git push -u origin main
+- Trường hợp kiểm tra xem tệp ".env" có bị theo dõi nhầm hay không:
+  Chạy lệnh: git status --ignored
+  (Nếu lỡ add nhầm ".env", chạy ngay: git rm --cached .env rồi commit lại để bảo vệ API Key).
+- Xem lại lịch sử các lần commit trên máy:
+  Chạy lệnh: git log --oneline -n 10
+
+========================================================================================
+2. BẢN ĐỒ CẤU TRÚC THƯ MỤC DỰ ÁN & VAI TRÒ TỪNG TỆP TIN
+========================================================================================
+
+API_PDF_CHATBOT/
+│
+├── app.py                               # [Cốt lõi] Flask Application Factory (create_app),
+│                                        # khởi tạo Database & ChatbotService nạp lười (Lazy Load)
+│                                        # an toàn đa luồng, đăng ký Blueprints, endpoint /api/health
+│                                        # và bộ xử lý lỗi JSON chuẩn hóa toàn cục (400..502)
+│
+├── config.py                            # [Cấu hình] Đọc tham số tập trung từ .env: khóa phiên,
+│                                        # cấu hình Gemini API, mô hình nhúng multilingual-e5-small,
+│                                        # CHUNK_SIZE=1000, CHUNK_OVERLAP=200, TOP_K=5, MIN_SCORE=0.80,
+│                                        # giới hạn tải file MAX_UPLOAD_MB=50 và bộ nhớ đệm LRU
+│
+├── core/                                # [Tầng nghiệp vụ lõi - Core RAG Architecture]
+│   ├── __init__.py                      # Đánh dấu package nghiệp vụ lõi
+│   ├── database.py                      # [Cơ sở dữ liệu] Kết nối Microsoft SQL Server qua pyodbc
+│   │                                    # (quản lý bằng SSMS), tự khởi tạo DB & 4 bảng: users,
+│   │                                    # documents, conversations, messages với Foreign Keys
+│   │                                    # ON DELETE CASCADE; băm mật khẩu Werkzeug
+│   ├── document_processor.py            # [Xử lý học liệu] Trích xuất PDF (ưu tiên PyMuPDF/fitz kèm
+│   │                                    # fallback PyPDF2) và DOCX (python-docx); giữ phân cấp
+│   │                                    # Phần/Chương/Heading & bảng biểu; chuẩn hóa tiếng Việt NFC;
+│   │                                    # lọc số trang & header/footer lặp; phát hiện file rỗng, hỏng,
+│   │                                    # khóa mật khẩu, PDF scan; chia đoạn bằng LangChain Splitter
+│   ├── rag_engine.py                    # [Truy xuất Vector] Embedder (SentenceTransformers tải lười,
+│   │                                    # tiền tố query:/passage: dòng E5), VectorStore (FAISS
+│   │                                    # IndexFlatIP chuẩn hóa L2, lưu đĩa nguyên tử faiss_index.bin
+│   │                                    # + chunks.pkl), Retriever (mở rộng câu nối tiếp & truy xuất
+│   │                                    # theo Phần/Chương/Mục), cô lập tuyệt đối theo user_id
+│   └── chatbot_service.py               # [Dịch vụ AI & LLM] GeminiClient (google-genai SDK, tự động
+│                                        # retry exponential backoff, chuyển đổi Model Fallback &
+│                                        # Cooldown 60s khi quá tải, ẩn khóa API trong log) và
+│                                        # ChatbotService (kiểm soát ảo giác Abstain, chuẩn hóa trích
+│                                        # dẫn [Nguồn i], quản lý ngữ cảnh hội thoại & LRU Cache)
+│
+├── routes/                              # [Tầng định tuyến REST API - Flask Blueprints]
+│   ├── __init__.py                      # Đánh dấu package định tuyến
+│   ├── auth_routes.py                   # Xác thực tài khoản (/api/auth/register, /login, /logout,
+│   │                                    # /me) và decorator bảo vệ phiên đăng nhập @login_required
+│   ├── document_routes.py               # Quản lý tài liệu (/api/documents, /upload, /<id>, /reset),
+│   │                                    # làm sạch tên file chống Path Traversal, đồng bộ SQL Server-FAISS
+│   └── chat_routes.py                   # Quản lý lịch sử hội thoại (/api/conversations/*), hỏi đáp
+│                                        # RAG có trích dẫn (/api/chat) & thống kê (/api/dashboard/stats)
+│
+├── templates/                           # [Giao diện Web - Jinja2 HTML Template]
+│   └── index.html                       # Giao diện Single-Page Application (SPA): Đăng nhập/Đăng ký
+│                                        # chia đôi màn hình, Dashboard tổng quan, Quản lý tài liệu
+│                                        # kéo-thả, Khung chat Trợ lý AI & Sidebar lịch sử hội thoại
+│
+├── static/                              # [Tài nguyên tĩnh Frontend]
+│   ├── style.css                        # Hệ thống thiết kế học thuật Operate Mode, font tiếng Việt
+│   │                                    # Be Vietnam Pro & JetBrains Mono, bố cục đáp ứng Desktop/Mobile
+│   └── script.js                        # Logic Vanilla JS giao tiếp REST API, render Markdown chống
+│                                        # tấn công XSS, thẻ trích dẫn [Nguồn i] mở rộng & % tương đồng
+│
+├── tests/                               # [Bộ kiểm thử tự động chuẩn unittest - 43 Kịch bản]
+│   ├── __init__.py                      # Đánh dấu package kiểm thử
+│   ├── mssql_helpers.py                 # Tiện ích tạo/dọn database tạm RAG_Test_* khi chạy test
+│   ├── test_database.py                 # Unit test SQL Server, khóa ngoại CASCADE, xác thực & chống SQLi
+│   ├── test_document_processor.py       # Unit test đọc PDF/DOCX đa trang, bảng, bắt lỗi scan/mật khẩu
+│   ├── test_rag_engine.py               # Unit test E5, FAISS, cô lập đa người dùng, xóa/tái tạo chỉ mục
+│   ├── test_chatbot_service.py          # Unit test Prompt, trích dẫn [Nguồn i], Abstain, Cache & Fallback
+│   └── test_api.py                      # Integration & Security test toàn diện qua Flask test_client
+│
+│
+├── uploads/                             # [Kho lưu trữ tệp người dùng tải lên]
+│   ├── .gitkeep                         # Giữ cấu trúc thư mục rỗng trên Git
+│   └── user_<id>/                       # Thư mục tách biệt tài liệu gốc PDF/DOCX theo từng user_id
+│
+├── migrate_sqlite_to_mssql.py           # [Di chuyển dữ liệu] Chuyển dữ liệu từ app.db (SQLite)
+│                                        # sang Microsoft SQL Server (giữ nguyên ID khớp FAISS)
+├── chatbot.py                           # [Facade tương thích ngược] Lớp RAGChatbot bọc core/ cho CLI,
+│                                        # giao diện Streamlit và kịch bản đánh giá độc lập
+├── main.py                              # [Chế độ CLI] Trò chuyện RAG trực tiếp trên cửa sổ dòng lệnh
+├── giaodien.py                          # [Chế độ Streamlit] Giao diện Web thay thế chạy bằng Streamlit
+├── evaluate.py                          # [Đánh giá hiệu năng] Đo Hit rate, tỷ lệ Abstain & độ trễ (ms)
+├── test_offline.py                      # [Kiểm thử nhanh Offline] 19 bước kiểm tra toàn luồng không cần mạng
+├── list_models.py                       # [Tiện ích] Liệt kê danh sách mô hình Gemini khả dụng của API Key
+│
+├── read_pdf.py                          # Module cơ sở đọc & trích xuất văn bản PDF theo trang
+├── read_docx.py                         # Module cơ sở đọc & trích xuất văn bản DOCX theo Heading/Bảng
+├── chunking.py                          # Module cơ sở chuẩn hóa NFC, lọc header/footer & chia đoạn
+├── embedding.py                         # Module cơ sở tạo vector nhúng bằng SentenceTransformers
+├── vector_store.py                      # Module cơ sở quản lý chỉ mục FAISS IndexFlatIP
+├── search.py                            # Module cơ sở truy xuất Top-K đoạn văn liên quan nhất
+│
+├── run.bat                              # [Khởi chạy nhanh Windows] Tự dò/tạo venv, cài gói & mở Flask
+├── run.sh                               # [Khởi chạy nhanh Linux/macOS] Script tự động hóa trên Unix
+├── requirements.txt                     # Danh sách thư viện Python và phiên bản tối thiểu
+├── .env                                 # Tệp cấu hình thực tế chứa GEMINI_API_KEY (đã ẩn khỏi Git)
+├── .gitignore                           # Cấu hình loại trừ file nhạy cảm, cache và môi trường ảo
+├── faiss_index.bin                      # Tệp nhị phân lưu chỉ mục vector FAISS (tự động sinh)
+├── chunks.pkl                           # Tệp lưu nội dung và metadata các đoạn văn bản (tự động sinh)
+│
+├── README.md                            # Tài liệu tổng quan dự án, REST API & ánh xạ báo cáo học phần
+├── ARCHITECTURE_CONTRACT.md             # Hợp đồng kiến trúc kỹ thuật, Schema CSDL & quy chuẩn bảo mật
+├── TAI_LIEU_HUONG_DAN_VA_KET_QUA_KIEM_THU.txt # Tài liệu hướng dẫn kiểm thử chi tiết & kết quả 69 kịch bản
+└── HUONG_DAN_GIT_VA_CAU_TRUC_THU_MUC.txt # Tệp hướng dẫn đẩy Git, cấu trúc thư mục & vận hành này
+
+========================================================================================
+3. HƯỚNG DẪN CÀI ĐẶT MÔI TRƯỜNG, CẤU HÌNH API KEY & KHỞI CHẠY ỨNG DỤNG
+========================================================================================
+
+YÊU CẦU HỆ THỐNG:
+- Python 3.10 trở lên (khuyên dùng Python 3.10 đến Python 3.12 trên Windows 10/11).
+- Khóa API Google Gemini lấy miễn phí tại: https://aistudio.google.com/apikey
+- Microsoft SQL Server (Express/Developer), SSMS và ODBC Driver 17/18 for SQL Server.
+  Cấu hình kết nối trong tệp ".env" (`MSSQL_SERVER=localhost\SQLEXPRESS`,
+  `MSSQL_DATABASE=RAG_PDF_Chatbot`, `MSSQL_TRUSTED_CONNECTION=yes`).
+- Kết nối Internet ở lần chạy đầu tiên để tải mô hình nhúng đa ngôn ngữ tiếng Việt
+  "intfloat/multilingual-e5-small" và kết nối dịch vụ sinh văn bản Gemini API.
+  (Database "RAG_PDF_Chatbot" cùng 4 bảng dữ liệu và kho vector "faiss_index.bin" sẽ được
+  hệ thống tự động tạo mới hoàn toàn nếu chưa tồn tại; mở SSMS để xem trực tiếp các bảng).
+
+CÁCH 1: KHỞI CHẠY TỰ ĐỘNG 1 CHẠM TRÊN WINDOWS (KHUYÊN DÙNG)
+1. Mở tệp ".env" trong thư mục "API_PDF_CHATBOT" (nếu chưa có, sao chép từ ".env.example")
+   và dán khóa API thật của bạn vào dòng:
+   GEMINI_API_KEY=<khoa-api-cua-ban>
+2. Nhấp đúp chuột chạy tệp "run.bat".
+   - Kịch bản sẽ tự động kiểm tra/khởi tạo môi trường ảo Python (.venv), cài đặt đầy đủ
+     thư viện trong "requirements.txt", tạo tệp ".env" nếu thiếu và khởi chạy máy chủ Flask.
+3. Mở trình duyệt web truy cập địa chỉ:
+   http://localhost:5000  (hoặc http://127.0.0.1:5000)
+
+CÁCH 2: CÀI ĐẶT & KHỞI CHẠY THỦ CÔNG QUA POWERSHELL / TERMINAL
+1. Mở PowerShell tại thư mục chương trình:
+   cd "C:\Users\DELL\Downloads\API_PDF_CHATBOT_da_sua\API_PDF_CHATBOT"
+
+2. Tạo môi trường ảo Python (nếu chưa có thư mục .venv):
+   python -m venv .venv
+
+3. Cài đặt đầy đủ các thư viện phụ thuộc:
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+4. Khởi tạo tệp cấu hình môi trường ".env" (nếu chưa có):
+   if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+   (Mở tệp ".env" bằng Notepad/VS Code, điền GEMINI_API_KEY hợp lệ rồi lưu lại).
+
+5. Khởi động máy chủ Web chính thức:
+   .\.venv\Scripts\python.exe app.py
+
+6. Mở trình duyệt web truy cập:
+   http://localhost:5000
+
+CÁCH 3: CÁC CHẾ ĐỘ VẬN HÀNH BỔ SUNG (CLI TERMINAL & STREAMLIT)
+- Hỏi đáp nhanh trực tiếp trên cửa sổ dòng lệnh (CLI):
+  .\.venv\Scripts\python.exe main.py sample_docs\Gioi_thieu_RAG_mau.docx
+  (Các lệnh hỗ trợ trong phiên chat CLI: /docs, /xoa, /reset, /thoat)
+- Khởi chạy giao diện thay thế bằng Streamlit:
+  .\.venv\Scripts\streamlit.exe run giaodien.py
+- Kiểm tra danh sách mô hình Gemini khả dụng đối với API Key hiện tại:
+  .\.venv\Scripts\python.exe list_models.py
+
+========================================================================================
+4. CƠ CHẾ TÀI KHOẢN ĐA NGƯỜI DÙNG, CÔ LẬP DỮ LIỆU & BỘ HỌC LIỆU MẪU
+========================================================================================
+
+Khác với các hệ thống dùng chung một kho dữ liệu tĩnh, API_PDF_CHATBOT được thiết kế theo
+kiến trúc Đa người dùng tự phục vụ (Self-Service Multi-Tenant), cho phép mỗi sinh viên hoặc
+giảng viên tự tạo không gian học tập độc lập ngay trên giao diện Web:
+
+A. QUY TẮC ĐĂNG KÝ & ĐĂNG NHẬP TRÊN GIAO DIỆN WEB:
+   - Chuyển sang tab "Tạo tài khoản" tại màn hình chào mừng để đăng ký mới trong 5 giây:
+     + Tên đăng nhập (username) : Tối thiểu 3 ký tự (chữ cái, chữ số, dấu chấm, gạch dưới/ngang)
+     + Địa chỉ Email            : Định dạng email hợp lệ (ví dụ: sv01@haui.edu.vn)
+     + Mật khẩu                 : Tối thiểu 6 ký tự (được băm một chiều bằng Werkzeug Security)
+   - Khi đăng nhập lại ở tab "Đăng nhập", người dùng có thể nhập linh hoạt TÊN ĐĂNG NHẬP
+     hoặc ĐỊA CHỈ EMAIL đều được chấp nhận.
+
+B. DỮ LIỆU TÀI KHOẢN THỰC TẾ & TÀI KHOẢN MẪU THỬ NGHIỆM:
+   - Trong database SQL Server hiện tại (`RAG_PDF_Chatbot` trên `localhost\SQLEXPRESS`, xem
+     trong SSMS) đã có sẵn không gian làm việc mẫu:
+     + Tên đăng nhập / Email : vuanhphuc  (hoặc phucvubn2@gmail.com)
+     + Họ và tên             : Vũ Anh Phúc
+     + Dữ liệu đã nạp sẵn    : 2 học liệu (1 PDF + 1 DOCX, tổng cộng 60 đoạn vector FAISS)
+   - Khi chạy trên máy mới (hoặc trên một database trống), bạn có thể tạo nhanh tài khoản mẫu:
+     + Tên đăng nhập : sinhvien01
+     + Email         : sv01@haui.edu.vn
+     + Họ và tên     : Sinh Viên HaUI
+     + Mật khẩu      : Password123!
+
+C. CƠ CHẾ CÔ LẬP DỮ LIỆU NGHIÊM NGẶT GIỮA CÁC TÀI KHOẢN:
+   - Tệp tải lên được lưu tách biệt vật lý tại: uploads/user_<user_id>/<uuid>_<ten_file>.
+   - Mọi đoạn vector trong FAISS đều gắn nhãn (user_id, document_id) và được lọc quyền sở hữu
+     trước khi xếp hạng Top-K, đảm bảo người dùng A tuyệt đối không bao giờ nhìn thấy hay truy
+     xuất sang tài liệu và lịch sử hội thoại của người dùng B.
+
+D. BỘ TÀI LIỆU & CÂU HỎI MẪU ĐI KÈM TRONG THƯ MỤC "sample_docs/":
+   - Gioi_thieu_RAG_mau.docx : Tài liệu chuẩn giới thiệu kiến trúc RAG, Chunking, FAISS & Abstain.
+   - bo_cau_hoi.json         : Bộ 7 câu hỏi kiểm chuẩn (5 câu có đáp án trong tài liệu và 2 câu
+                               ngoài phạm vi tài liệu để kiểm chứng khả năng từ chối ảo giác).
+
+========================================================================================
+5. TỔNG HỢP CÁC TÍNH NĂNG ĐÃ ĐƯỢC CHUẨN HÓA VÀ NÂNG CẤP ĐẶC SẮC
+========================================================================================
+
+1. BẢO MẬT ĐA NGƯỜI DÙNG & PHÒNG VỆ AN TOÀN WEB (SECURITY-FIRST):
+   - Băm mật khẩu chuẩn Werkzeug, Cookie phiên bật cờ HttpOnly và SameSite=Lax.
+   - Bộ lọc tên tệp an toàn (safe_filename) giữ nguyên dấu tiếng Việt nhưng chặn triệt để
+     tấn công leo thang thư mục (Path Traversal "../") và tên thiết bị cấm trên Windows.
+   - Đồng bộ hóa khóa ghi (Write Lock) và cơ chế Rollback tự động: nếu bước nhúng FAISS lỗi,
+     bản ghi SQL Server và file rác trên đĩa được dọn sạch tức thì, không làm hỏng kho dữ liệu.
+
+2. XỬ LÝ TÀI LIỆU PDF & DOCX BẢO TOÀN CẤU TRÚC HỌC THUẬT:
+   - Ưu tiên PyMuPDF (fitz) kết hợp PyPDF2 khi đọc PDF giúp giữ trọn vẹn dấu tiếng Việt và tự
+     động nhận diện kế thừa cấu trúc "PHẦN / CHƯƠNG > Mục 1.1..." kèm số trang chính xác.
+   - Đọc DOCX giữ nguyên cây phân cấp Title > Heading 1..9 và trích xuất bảng biểu thông minh
+     không bị nhân đôi nội dung ở các ô gộp (merged cells).
+   - Tự động phát hiện và báo lỗi tiếng Việt rõ ràng cho 5 nhóm sự cố: định dạng lạ, file rỗng,
+     file hỏng cấu trúc, PDF bị khóa mật khẩu và PDF dạng ảnh quét (scan) chưa có lớp chữ.
+
+3. CHUẨN HÓA TIẾNG VIỆT & CHIA ĐOẠN GỐI LẶP (CHUNKING OVERLAP):
+   - Chuẩn hóa bảng mã Unicode dựng sẵn (NFC), nối từ bị gạch ngang ngắt dòng, tự động lọc bỏ
+     dòng đánh số trang rời và tiêu đề đầu/cuối trang (header/footer) lặp lại trên >= 50% trang.
+   - Chia nhỏ văn bản bằng RecursiveCharacterTextSplitter (CHUNK_SIZE=1000, CHUNK_OVERLAP=200)
+     theo thứ tự ưu tiên đoạn văn -> câu -> mệnh đề để giữ trọn vẹn mạch ngữ nghĩa.
+
+4. NHÚNG ĐA NGÔN NGỮ E5 & KHO VECTOR FAISS LƯU ĐĨA NGUYÊN TỬ:
+   - Sử dụng mô hình "intfloat/multilingual-e5-small" với tiền tố chuẩn "passage:" và "query:",
+     nạp lười (Lazy Load) giúp máy chủ Flask khởi động tức thì trong tích tắc.
+   - Chuẩn hóa vector L2 kết hợp chỉ mục FAISS IndexFlatIP tính độ tương đồng Cosine chính xác
+     tuyệt đối; lưu đĩa nguyên tử (atomic replace) chống hỏng file khi mất điện hoặc tắt đột ngột.
+
+5. TRUY XUẤT NHẬN DIỆN MỤC / CHƯƠNG / PHẦN (SECTION-AWARE RETRIEVAL):
+   - Khi người dùng đặt câu hỏi chỉ định rõ mục tiêu (ví dụ: "Tóm tắt phần 1", "Nội dung mục 1.4
+     trình bày gì?"), bộ truy xuất tự động gom đầy đủ các đoạn thuộc mục đó theo đúng thứ tự
+     xuất hiện thay vì bị cắt thiếu bởi giới hạn Top-K thông thường.
+
+6. KIỂM SOÁT ẢO GIÁC 2 LỚP (ABSTAIN) & TRÍCH DẪN NGUỒN MINH BẠCH:
+   - Lớp 1 (Trước khi gọi LLM): Tự động từ chối trả lời ngay lập tức (không tốn quota Gemini)
+     nếu người dùng chưa tải tài liệu hoặc không có đoạn văn nào vượt ngưỡng MIN_SCORE (0.80).
+   - Lớp 2 (Hậu kiểm LLM): Ràng buộc System Prompt nghiêm ngặt chỉ dựa vào ngữ cảnh, tự động
+     xác thực, lọc bỏ trích dẫn ảo và đánh số lại [Nguồn 1], [Nguồn 2]... khớp chính xác với
+     thẻ trích dẫn hiển thị tên file, mục, số trang và tỷ lệ % tương đồng.
+
+7. GEMINI CLIENT THÔNG MINH: RETRY, MODEL FALLBACK & COOLDOWN 60 GIÂY:
+   - Tích hợp SDK chính thức "google-genai" với cơ chế thử lại lũy thừa (Exponential Backoff).
+   - Tự động chuyển tiếp sang chuỗi mô hình dự phòng (gemini-3.5-flash-lite -> gemini-3.5-flash
+     -> gemini-3.6-flash -> gemini-3.8-flash) và tạm cách ly 60 giây đối với model đang quá tải
+     (HTTP 429/503), đồng thời tự động che dấu khóa API ([REDACTED]) trong mọi thông báo lỗi.
+
+8. HỘI THOẠI NHIỀU LƯỢT & BỘ NHỚ ĐỆM TĂNG TỐC LRU CACHE:
+   - Tự động ghép ngữ cảnh cho các câu hỏi nối tiếp ngắn ("ý đó là gì?", "giải thích thêm phần
+     trên") dựa trên lịch sử hội thoại gần nhất (MAX_HISTORY_TURNS=4).
+   - Tích hợp bộ nhớ đệm LRU (64 mục) trả kết quả tức thì (0 ms gọi API) cho các câu hỏi độc lập
+     lặp lại và tự động xóa cache ngay khi người dùng thêm, xóa hoặc làm mới tài liệu.
+
+9. GIAO DIỆN WEB SPA HỌC THUẬT (OPERATE MODE) HIỆN ĐẠI & AN TOÀN:
+   - Thiết kế tinh gọn gồm 3 không gian chuyển đổi mượt mà: Tổng quan (Dashboard chỉ số thời gian
+     thực), Tài liệu (kéo-thả nhiều file cùng lúc, xóa lẻ/xóa hết) và Trợ lý AI (chọn lọc phạm vi
+     tài liệu muốn hỏi, hiển thị Markdown chống XSS, mở rộng xem nguyên văn đoạn trích dẫn gốc).
+   - Quản lý lịch sử hội thoại trực quan trên Sidebar: tự động đặt tiêu đề theo câu hỏi đầu,
+     hỗ trợ đổi tên, xóa từng phiên và tương thích hoàn hảo trên cả máy tính lẫn điện thoại.
+
+10. HỆ SINH THÁI ĐA CHẾ ĐỘ VẬN HÀNH & ĐÁNH GIÁ ĐỊNH LƯỢNG:
+    - Cung cấp đồng thời 3 giao diện sử dụng trên cùng một lõi RAG: Web App Flask đa người dùng
+      (app.py), Giao diện dòng lệnh CLI (main.py) và Giao diện nhanh Streamlit (giaodien.py),
+      đi kèm bộ công cụ đo kiểm khoa học (evaluate.py) phục vụ báo cáo thực nghiệm học phần.
+
+========================================================================================
+6. HƯỚNG DẪN CHẠY KIỂM THỬ TỰ ĐỘNG (TEST SUITE) & ĐÁNH GIÁ HIỆU NĂNG RAG
+========================================================================================
+
+Hệ thống được trang bị 2 tầng kiểm thử tự động độc lập (chạy trên thư mục tạm và database
+tạm `RAG_Test_*` tự xóa sau khi chạy, không cần Internet hay API key thật, tuyệt đối không
+ảnh hưởng tới database SQL Server thật `RAG_PDF_Chatbot` hay chỉ mục FAISS thật)
+cùng 1 công cụ đánh giá hiệu năng truy xuất thực tế:
+
+A. CHẠY BỘ KIỂM THỬ ĐƠN VỊ & TÍCH HỢP TOÀN DIỆN (43 KỊCH BẢN UNITTEST):
+   Kiểm tra đầy đủ CSDL SQL Server, xác thực phiên, xử lý PDF/DOCX, FAISS đa người dùng, chống XSS,
+   kiểm soát ảo giác Abstain, trích dẫn nguồn và cơ chế Retry/Fallback của Gemini Client.
+
+   Mở PowerShell tại thư mục "API_PDF_CHATBOT" và chạy:
+      .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+
+   Kết quả mong đợi:
+      Ran 43 tests in ~6.0s
+      OK
+
+B. CHẠY KỊCH BẢN KIỂM THỬ NHANH END-TO-END OFFLINE (19 BƯỚC KIỂM TRA):
+   Kiểm tra xuyên suốt từ lớp tương thích ngược RAGChatbot đến toàn bộ REST API Flask:
+
+      .\.venv\Scripts\python.exe test_offline.py
+
+   Kết quả mong đợi:
+      TẤT CẢ KIỂM THỬ OFFLINE ĐẠT (100%)
+
+C. CHẠY CÔNG CỤ ĐÁNH GIÁ ĐỘ CHÍNH XÁC TRUY XUẤT, ABSTAIN & ĐỘ TRỄ (MỤC 3.4 BÁO CÁO):
+   1. Đánh giá độc lập tầng truy xuất SentenceTransformers + FAISS (không tốn quota Gemini):
+      .\.venv\Scripts\python.exe evaluate.py sample_docs\bo_cau_hoi.json --doc sample_docs\Gioi_thieu_RAG_mau.docx
+
+   2. Đánh giá toàn trình bao gồm cả sinh câu trả lời và trích dẫn bằng Google Gemini API:
+      .\.venv\Scripts\python.exe evaluate.py sample_docs\bo_cau_hoi.json --doc sample_docs\Gioi_thieu_RAG_mau.docx --llm
+
+   Kết quả mong đợi trên bộ câu hỏi chuẩn:
+      - Độ chính xác truy xuất (Hit rate)  : 5/5 = 100.0%
+      - Từ chối đúng câu ngoài tài liệu    : 2/2 = 100.0%
+========================================================================================
